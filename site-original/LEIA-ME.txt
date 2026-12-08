@@ -1,3 +1,0 @@
-Coloque aqui DENTRO o conteúdo do zip atual do site (site-borsoi-v06nov.zip):
-index.html, a pasta img/, favicon.png, apple-touch-icon.png, og-borsoi.jpg ...
-Os arquivos .htaccess, robots.txt e sitemap.xml são ignorados (a Vercel cuida disso).

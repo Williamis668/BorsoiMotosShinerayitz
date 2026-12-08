@@ -5,3 +5,4 @@ lib/csp-hashes.json
 .env*
 !.env.example
 *.tsbuildinfo
+next-env.d.ts
