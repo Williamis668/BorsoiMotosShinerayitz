@@ -1,0 +1,28 @@
+import { NextResponse } from "next/server";
+import { supabasePublico } from "@/lib/supabase/publico";
+
+export const dynamic = "force-dynamic";
+
+// Mesmo formato da planilha antiga (linhas e colunas), para o site não precisar mudar a lógica.
+export async function GET() {
+  const sb = supabasePublico();
+  const [motos, banners, unidades, avisos] = await Promise.all([
+    sb.from("motos").select("id, ativo, nome, categoria, preco, selo, disp, ranking, curta, ordem").order("ordem"),
+    sb.from("banners").select("ordem, titulo, sub, botao, link").order("ordem"),
+    sb.from("unidades").select("cidade, nome, endereco, telefone"),
+    sb.from("avisos").select("chave, valor"),
+  ]);
+  const erro = motos.error || banners.error || unidades.error || avisos.error;
+  if (erro) return NextResponse.json({ erro: "painel indisponível" }, { status: 503 });
+
+  const s = (v: unknown) => (v == null ? "" : String(v));
+  const corpo = {
+    motos: motos.data.map((m) => [m.id, m.ativo ? "SIM" : "NAO", m.nome, m.categoria, s(m.preco), m.selo, m.disp, s(m.ranking), m.curta, s(m.ordem)]),
+    banners: banners.data.map((b) => [s(b.ordem), b.titulo, b.sub, b.botao, b.link]),
+    unidades: unidades.data.map((u) => [u.cidade, u.nome, u.endereco, u.telefone]),
+    avisos: avisos.data.map((a) => [a.chave, a.valor]),
+  };
+  return NextResponse.json(corpo, {
+    headers: { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=600" },
+  });
+}

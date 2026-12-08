@@ -1,0 +1,7 @@
+node_modules/
+.next/
+public/
+lib/csp-hashes.json
+.env*
+!.env.example
+*.tsbuildinfo
