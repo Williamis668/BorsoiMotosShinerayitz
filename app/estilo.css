@@ -40,3 +40,20 @@ a{color:inherit}
 .login{max-width:380px;margin:10vh auto;padding:28px;border:1px solid var(--line);border-radius:12px;display:grid;gap:12px}
 .login input{font:inherit;padding:11px 12px;border:1px solid #CFCED3;border-radius:6px}
 .hist{width:100%;border-collapse:collapse;font-size:13px}.hist td,.hist th{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.g-banner2{grid-template-columns:260px 1fr auto;align-items:start}
+.g-banner2 .campos{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;align-items:end}
+.prev{aspect-ratio:16/9;border-radius:8px;background:#26262B center/cover no-repeat;display:grid;place-items:center;color:#aaa;font-size:12px}
+.estq-form{grid-template-columns:1fr}
+.estq-topo{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.tot{margin-left:auto;background:#EAF8EF;color:#0f5130;border-radius:999px;padding:3px 10px;font-weight:600;font-size:12px}
+.tot.zero{background:#fdecec;color:#8a1010}
+.tag-off{background:var(--mist);border-radius:999px;padding:2px 8px;font-size:12px}
+.tabela-rolagem{overflow-x:auto}
+.estq-tab{border-collapse:collapse;font-size:13px}
+.estq-tab th,.estq-tab td{padding:4px 8px;border-bottom:1px solid var(--line);text-align:left}
+.estq-tab input{width:72px}
+.textos-form{grid-template-columns:1fr 1fr}
+.textos-form h3{grid-column:1/-1;margin:0;font-size:16px}
+.textos-form textarea{resize:vertical}
+.textos-form button{grid-column:1/-1;justify-self:start}
+@media (max-width:1000px){.g-banner2 .campos{grid-template-columns:1fr 1fr}.textos-form{grid-template-columns:1fr}}

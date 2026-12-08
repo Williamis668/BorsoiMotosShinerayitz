@@ -11,7 +11,7 @@ export async function middleware(req: NextRequest) {
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ""}`,
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' https://fonts.gstatic.com",
-    "img-src 'self' data: blob:",
+    `img-src 'self' data: blob: ${supa}`,
     `connect-src 'self' ${supa}`,
     "frame-ancestors 'none'",
     "base-uri 'self'",

@@ -37,11 +37,27 @@ create table if not exists public.motos (
   capa text check (capa is null or capa ~ '^img/[a-z0-9/_.-]+\.(webp|jpg|png)$'),
   itens jsonb not null default '[]'::jsonb,
   ficha jsonb not null default '{}'::jsonb,
+  cores jsonb not null default '[]'::jsonb,   -- nomes das cores, usados no estoque
   atualizado_em timestamptz not null default now()
 );
 
+-- Atualização de quem rodou a versão anterior: banners antigos (sem id) são recriados; cores entram nas motos
+alter table public.motos add column if not exists cores jsonb not null default '[]'::jsonb;
+do $$ begin
+  if exists (select 1 from information_schema.columns where table_schema='public' and table_name='banners' and column_name='ordem')
+     and not exists (select 1 from information_schema.columns where table_schema='public' and table_name='banners' and column_name='id') then
+    drop table public.banners cascade;
+  end if;
+end $$;
+
+-- Banners do topo: criar, apagar, ligar/desligar, ordenar e trocar a foto pelo painel
 create table if not exists public.banners (
-  ordem smallint primary key check (ordem between 1 and 10),
+  id bigint generated always as identity primary key,
+  ordem smallint not null default 1 check (ordem between 1 and 99),
+  ativo boolean not null default true,
+  imagem text check (imagem is null or imagem ~ '^(img/[a-z0-9/_.-]+\.(webp|jpg|png)|https://[a-z0-9-]+\.supabase\.co/storage/v1/object/public/site/banners/[a-z0-9-]+\.(webp|jpg|png))$'),
+  imagem_pos text not null default 'center center' check (imagem_pos ~ '^[a-z0-9% ]{1,30}$'),
+  moto text references public.motos(id) on delete set null,
   titulo text not null default '' check (char_length(titulo) <= 140),
   sub text not null default '' check (char_length(sub) <= 240),
   botao text not null default '' check (char_length(botao) <= 30),
@@ -63,6 +79,27 @@ create table if not exists public.avisos (
     'link_whatsapp','balao_whatsapp','instagram_seguidores','instagram_posts',
     'google_nota','google_total','atualizado_em','google_analytics_id')),
   valor text not null default '' check (char_length(valor) <= 300),
+  atualizado_em timestamptz not null default now()
+);
+
+-- Estoque por moto, loja e cor
+create table if not exists public.estoque (
+  moto text not null references public.motos(id) on delete cascade,
+  cidade text not null references public.unidades(cidade) on update cascade on delete cascade,
+  cor text not null check (char_length(cor) between 1 and 40),
+  quantidade smallint not null default 0 check (quantidade between 0 and 999),
+  atualizado_em timestamptz not null default now(),
+  primary key (moto, cidade, cor)
+);
+
+-- Textos do site editáveis pelo painel (só as chaves que o site conhece)
+create table if not exists public.textos (
+  chave text primary key check (chave ~ '^[a-z0-9_]{2,60}$'),
+  grupo text not null default 'Geral',
+  rotulo text not null default '',
+  padrao text not null default '',
+  valor text not null default '' check (char_length(valor) <= 600),
+  ordem smallint not null default 99,
   atualizado_em timestamptz not null default now()
 );
 
@@ -107,6 +144,7 @@ begin
     (case when tg_op = 'DELETE' then to_jsonb(old) else to_jsonb(new) end) ->> 'id',
     (case when tg_op = 'DELETE' then to_jsonb(old) else to_jsonb(new) end) ->> 'chave',
     (case when tg_op = 'DELETE' then to_jsonb(old) else to_jsonb(new) end) ->> 'cidade',
+    (case when tg_op = 'DELETE' then to_jsonb(old) else to_jsonb(new) end) ->> 'moto',
     (case when tg_op = 'DELETE' then to_jsonb(old) else to_jsonb(new) end) ->> 'ordem');
   insert into public.audit_log (usuario, tabela, acao, registro, antes, depois)
   values (auth.uid(), tg_table_name, tg_op, chave,
@@ -122,7 +160,7 @@ begin new.atualizado_em := now(); return new; end $$;
 do $$
 declare t text;
 begin
-  foreach t in array array['motos','banners','unidades','avisos'] loop
+  foreach t in array array['motos','banners','unidades','avisos','estoque','textos'] loop
     execute format('drop trigger if exists trg_audit on public.%I', t);
     execute format('create trigger trg_audit after insert or update or delete on public.%I for each row execute function public.registrar_auditoria()', t);
     execute format('drop trigger if exists trg_touch on public.%I', t);
@@ -138,6 +176,8 @@ create trigger trg_audit after update or delete on public.leads
 alter table public.admins    enable row level security;
 alter table public.motos     enable row level security;
 alter table public.banners   enable row level security;
+alter table public.estoque   enable row level security;
+alter table public.textos    enable row level security;
 alter table public.unidades  enable row level security;
 alter table public.avisos    enable row level security;
 alter table public.leads     enable row level security;
@@ -147,7 +187,7 @@ alter table public.audit_log enable row level security;
 do $$
 declare t text;
 begin
-  foreach t in array array['motos','banners','unidades','avisos'] loop
+  foreach t in array array['motos','banners','unidades','avisos','estoque','textos'] loop
     execute format('drop policy if exists "leitura publica" on public.%I', t);
     execute format('create policy "leitura publica" on public.%I for select to anon, authenticated using (true)', t);
     execute format('drop policy if exists "admin escreve" on public.%I', t);
@@ -212,3 +252,20 @@ revoke all on function public.apagar_leads_vencidos() from public, anon, authent
 
 -- Agendamento diário (precisa da extensão pg_cron ativa em Database > Extensions):
 -- select cron.schedule('apagar-leads', '15 3 * * *', 'select public.apagar_leads_vencidos()');
+
+-- ---------- FOTOS DOS BANNERS (Storage) ----------
+-- Pasta pública "site": qualquer um vê a foto, só admin sobe, troca ou apaga.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('site', 'site', true, 3145728, array['image/jpeg','image/png','image/webp'])
+on conflict (id) do update set public = true, file_size_limit = 3145728,
+  allowed_mime_types = array['image/jpeg','image/png','image/webp'];
+
+drop policy if exists "admin sobe fotos do site" on storage.objects;
+create policy "admin sobe fotos do site" on storage.objects for insert to authenticated
+  with check (bucket_id = 'site' and public.is_admin() and (storage.foldername(name))[1] = 'banners');
+drop policy if exists "admin troca fotos do site" on storage.objects;
+create policy "admin troca fotos do site" on storage.objects for update to authenticated
+  using (bucket_id = 'site' and public.is_admin()) with check (bucket_id = 'site' and public.is_admin());
+drop policy if exists "admin apaga fotos do site" on storage.objects;
+create policy "admin apaga fotos do site" on storage.objects for delete to authenticated
+  using (bucket_id = 'site' and public.is_admin());

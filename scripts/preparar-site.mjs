@@ -3,6 +3,7 @@
 import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { TEXTOS } from "./textos.mjs";
 
 const RAIZ = new URL("..", import.meta.url).pathname;
 const ORIGEM = join(RAIZ, process.env.SITE_ORIGEM || "site-original");
@@ -51,7 +52,7 @@ trocarBloco(
   `async function carregarPainel(){
   try{localStorage.removeItem("painel-borsoi-v2")}catch(e){}
   let cache=null; try{cache=JSON.parse(localStorage.getItem("painel-borsoi-v3")||"null")}catch(e){}
-  if(cache&&Array.isArray(cache.motos)){ aplicarPainel(cache); buildChrome(); render(); }
+  if(cache&&Array.isArray(cache.motos)){ aplicarPainel(cache); aplicarExtras(cache); buildChrome(); render(); }
   try{
     const r=await fetch("/api/painel",{headers:{accept:"application/json"}});
     if(!r.ok) throw new Error("painel");
@@ -60,7 +61,7 @@ trocarBloco(
     const novo=JSON.stringify(d);
     try{localStorage.setItem("painel-borsoi-v3",novo)}catch(e){}
     if(cache && JSON.stringify(cache)===novo) return;
-    const y=scrollY; aplicarPainel(d); buildChrome(); render(true); scrollTo(0,y);
+    const y=scrollY; aplicarPainel(d); aplicarExtras(d); buildChrome(); render(true); scrollTo(0,y);
   }catch(e){ /* sem acesso ao painel: o site usa os dados que já estão no código */ }
 }
 `
@@ -124,6 +125,79 @@ trocarRegex(
   `<p><b>Com quem compartilhamos.</b> Com os fornecedores que hospedam o site e o banco de dados (Vercel e Supabase), com o Google (Analytics), só se você aceitar, e com o WhatsApp/Meta, quando você escolhe falar com a loja por lá. Só a equipe autorizada da Borsoi acessa os contatos, com login e senha. Não vendemos seus dados.</p>`
 );
 trocarRegex(/Última atualização: [0-9/]+\./, `Última atualização: ${new Date().toLocaleDateString("pt-BR")}.`);
+
+
+// 2f) Painel novo: textos, banners com foto e estoque por loja e cor
+const EXTRAS = `
+/* ===== PAINEL: textos, banners e estoque (gerado por preparar-site.mjs) ===== */
+var TEXTOS=null, ESTOQUE=null;
+function escT(s){return String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function T(k,p){return TEXTOS&&TEXTOS[k]?escT(TEXTOS[k]):p}
+function aplicarTextosFixos(){const el=document.getElementById("txt-topo"); if(el&&TEXTOS&&TEXTOS.topo_faixa) el.textContent=TEXTOS.topo_faixa;}
+function aplicarExtras(d){
+  if(Array.isArray(d.textos)){
+    TEXTOS={}; d.textos.forEach(r=>{ if(r&&r[0]&&r[1]) TEXTOS[r[0]]=String(r[1]); });
+    const pg=ico=>PAGAMENTOS.find(p=>p.ico===ico), t=k=>TEXTOS[k]?escT(TEXTOS[k]):null;
+    const set=(ico,campo,k)=>{const p=pg(ico),v=t(k); if(p&&v) p[campo]=v;};
+    set("boleto","titulo","pag_fin_titulo"); set("boleto","tag","pag_fin_selo"); set("boleto","texto","pag_fin_texto"); set("boleto","nota","pag_fin_nota");
+    set("banco","tag","pag_banco_selo"); set("banco","texto","pag_banco_texto");
+    set("cartao","tag","pag_cartao_selo"); set("cartao","texto","pag_cartao_texto");
+    set("dinheiro","texto","pag_avista_texto"); set("consorcio","texto","pag_consorcio_texto");
+    const f=pg("boleto");
+    if(f&&f.oferta){ const e=t("pag_fin_entrada"); if(e) f.oferta[0][0]=e; const pc=t("pag_fin_parcelas"); if(pc) f.oferta[1][0]="<small>Em até</small> "+pc; }
+    if(f&&TEXTOS.pag_fin_detalhes) f.detalhes=TEXTOS.pag_fin_detalhes.split(/\\n+/).map(x=>x.trim()).filter(Boolean).slice(0,12).map(escT);
+  }
+  if(Array.isArray(d.banners)&&d.banners.length&&d.banners[0].length>=8){
+    const fotoOk=u=>/^img\\/[a-z0-9\\/_.-]+\\.(webp|jpg|png)$/i.test(u)||/^https:\\/\\/[a-z0-9-]+\\.supabase\\.co\\/storage\\/v1\\/object\\/public\\/site\\/banners\\/[a-z0-9-]+\\.(webp|jpg|png)$/i.test(u);
+    const novos=d.banners.map(b=>{
+      const [ordem,titulo,sub,botao,link,imagem,pos,moto]=b;
+      const mm=byId(moto)||MOTOS.find(x=>x.fotos)||MOTOS[0];
+      return {titulo:escT(titulo).replace(/\\*(.+?)\\*/g,"<em>$1</em>"), sub:escT(sub), cta:escT(botao||"Ver ofertas"),
+        link:/^(#[a-z0-9-]+|https:\\/\\/[^\\s"'<>]+)$/i.test(link||"")?escT(link):"#motos", moto:mm.id, fundo:true,
+        fundoImg:fotoOk(imagem||"")?imagem:"", fundoPos:/^[a-z0-9% ]{1,30}$/i.test(pos||"")?pos:""};
+    }).filter(h=>byId(h.moto));
+    if(novos.length) HERO.splice(0,HERO.length,...novos);
+  }
+  if(Array.isArray(d.estoque)){
+    ESTOQUE={};
+    d.estoque.forEach(r=>{ const q=parseInt(r[3],10)||0; (ESTOQUE[r[0]]=ESTOQUE[r[0]]||[]).push({cidade:escT(r[1]),cor:escT(r[2]),q}); });
+    MOTOS.forEach(m=>{ const l=ESTOQUE[m.id]; if(!l) return; const tot=l.reduce((a,x)=>a+x.q,0);
+      m.disp=tot>0?"Imediata":"Sob encomenda"; if(tot>0&&tot<=2&&!m.tag) m.tag="Últimas unidades"; });
+  }
+}
+function estoqueHTML(m){
+  const l=ESTOQUE&&ESTOQUE[m.id]; if(!l) return "";
+  const por={}; l.forEach(x=>{ if(x.q>0) (por[x.cidade]=por[x.cidade]||[]).push(x.cor+(x.q<=2?" (últimas)":"")); });
+  const c=Object.keys(por);
+  if(!c.length) return '<div class="estq">Sem unidades em estoque agora. Peça pelo WhatsApp que a loja encomenda pra você.</div>';
+  return '<div class="estq"><b>Pronta entrega em:</b><ul>'+c.map(k=>'<li><b>'+k+'</b>: '+por[k].join(", ")+'</li>').join("")+'</ul></div>';
+}
+`;
+trocarBloco("async function carregarPainel(){", "async function carregarPainel(){", EXTRAS);
+trocarRegex(/function buildChrome\(\)\{/, "function buildChrome(){\n  aplicarTextosFixos();", true);
+trocarRegex(/(<p class="muted" style="font-size:12\.5px;margin:6px 0 0">)/, "${estoqueHTML(m)}\n          $1", true);
+trocarRegex(/<span>Concessionária autorizada Shineray<\/span>/, '<span id="txt-topo">Concessionária autorizada Shineray</span>', true);
+trocarRegex(/<\/head>/, "<style>.estq{margin:12px 0 4px;padding:12px 14px;border-radius:10px;background:#EAF8EF;color:#0f5130;font-size:14px}.estq ul{margin:6px 0 0;padding-left:18px}</style></head>", true);
+
+// textos editáveis: só dentro do script principal
+{
+  const ini = html.indexOf("const CONFIG");
+  if (ini < 0) throw new Error("Não achei o script principal do site");
+  let corpo = html.slice(ini);
+  for (const t of TEXTOS) {
+    if (t.tipo === "tpl") {
+      const alvo = ">" + t.padrao + "<";
+      if (!corpo.includes(alvo)) { avisos.push(`texto não encontrado: ${t.chave}`); continue; }
+      corpo = corpo.split(alvo).join('>${T("' + t.chave + '",' + JSON.stringify(t.padrao) + ')}<');
+    } else if (t.tipo === "js") {
+      const lit = JSON.stringify(t.padrao), span = "<span>" + t.padrao + "</span>";
+      if (!corpo.includes(lit) && !corpo.includes(span)) { avisos.push(`texto não encontrado: ${t.chave}`); continue; }
+      corpo = corpo.split(lit).join('T("' + t.chave + '",' + lit + ')');
+      corpo = corpo.split(span).join('<span>${T("' + t.chave + '",' + lit + ')}</span>');
+    }
+  }
+  html = html.slice(0, ini) + corpo;
+}
 
 // 2e) Páginas por moto para o Google: link canônico das fichas
 trocarRegex(/<link rel="canonical" href="https:\/\/borsoishineray\.com\.br\/?">/, '<link rel="canonical" href="https://borsoishineray.com.br/">');

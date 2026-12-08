@@ -46,6 +46,16 @@ Mesmo visual de hoje. O que muda é o que roda por trás.
 - Na planilha antiga do Google: Compartilhar > **Restrito**. Ela não é mais usada.
 - Ative a verificação em 2 etapas no GitHub, na Vercel e no Supabase.
 
+## Painel de controle (/admin)
+
+- **Estoque:** quantidade de cada moto por loja e cor. O site mostra "Pronta entrega em: Imperatriz (Vermelha), Grajaú (Bege, últimas)", coloca o selo "Últimas unidades" quando sobram 1 ou 2 e marca "Sob encomenda" quando zera.
+- **Motos e preços:** preço, selo, ranking das mais vendidas, ordem, ligar e desligar moto.
+- **Banners:** criar, apagar, ligar/desligar, mudar a ordem, trocar a foto (JPG, PNG ou WEBP até 3 MB), escolher enquadramento, texto, botão e link.
+- **Textos do site:** faixa do topo, títulos das seções da página inicial, frase do cartão, aviso de preço, todos os textos do financiamento próprio e das outras formas de pagamento, textos da página de contato. Campo vazio = texto original.
+- **Unidades, Avisos, Leads e Histórico** como antes.
+
+Se você já tinha rodado o `schema.sql` antigo, rode o novo `schema.sql` e o `seed.sql` de novo. Os banners antigos são recriados com foto; o resto do que foi mudado no painel é mantido.
+
 ## Uso no dia a dia
 - Preço, selo, mais vendidas: `/admin` > Motos e preços > Salvar. O site atualiza em até 1 minuto.
 - Leads: `/admin` > Leads. Clique no telefone para abrir o WhatsApp do cliente.

@@ -5,12 +5,14 @@ import { readFileSync } from "node:fs";
 let hashes: string[] = [];
 try { hashes = JSON.parse(readFileSync("./lib/csp-hashes.json", "utf8")); } catch { /* rode npm run preparar */ }
 
+const supa = (process.env.NEXT_PUBLIC_SUPABASE_URL || "").replace(/\/$/, "");
+
 const cspSite = [
   "default-src 'self'",
   `script-src 'self' ${hashes.join(" ")} https://www.googletagmanager.com`,
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' https://fonts.gstatic.com",
-  "img-src 'self' data: https://www.googletagmanager.com https://*.google-analytics.com",
+  `img-src 'self' data: ${supa} https://www.googletagmanager.com https://*.google-analytics.com`,
   "connect-src 'self' https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com",
   "frame-ancestors 'none'",
   "base-uri 'self'",
@@ -30,6 +32,7 @@ const comuns = [
 
 const config: NextConfig = {
   poweredByHeader: false,
+  experimental: { serverActions: { bodySizeLimit: "4mb" } },
   reactStrictMode: true,
   async rewrites() {
     return { beforeFiles: [{ source: "/", destination: "/site.html" }], afterFiles: [], fallback: [] };
