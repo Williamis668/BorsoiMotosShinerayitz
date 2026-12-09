@@ -172,6 +172,15 @@ drop trigger if exists trg_audit on public.leads;
 create trigger trg_audit after update or delete on public.leads
   for each row execute function public.registrar_auditoria();
 
+-- ---------- PERMISSÕES BÁSICAS (as regras RLS abaixo decidem linha a linha) ----------
+grant usage on schema public to anon, authenticated, service_role;
+grant select on public.motos, public.banners, public.unidades, public.avisos, public.estoque, public.textos to anon, authenticated;
+grant insert, update, delete on public.motos, public.banners, public.unidades, public.avisos, public.estoque, public.textos to authenticated;
+grant select, delete on public.leads to authenticated;
+grant select on public.audit_log, public.admins to authenticated;
+grant all on all tables in schema public to service_role;
+grant usage, select on all sequences in schema public to authenticated, service_role;
+
 -- ---------- REGRAS DE ACESSO (RLS) ----------
 alter table public.admins    enable row level security;
 alter table public.motos     enable row level security;
