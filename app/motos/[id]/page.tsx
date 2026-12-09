@@ -29,7 +29,7 @@ const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", curren
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const m = await buscar((await params).id);
   if (!m) return { title: "Moto não encontrada", robots: { index: false } };
-  const desc = `${m.curta} ${m.preco ? `A partir de ${brl(m.preco)}.` : ""} Financiamento próprio Borsoi em Imperatriz, Açailândia, Grajaú e Dom Eliseu.`.trim();
+  const desc = `${m.curta} ${m.preco ? `A partir de ${brl(m.preco)}.` : ""} À vista, no cartão, financiamento ou consórcio em Imperatriz, Açailândia, Grajaú e Dom Eliseu.`.trim();
   return {
     title: `${m.nome} 0km`,
     description: desc,
