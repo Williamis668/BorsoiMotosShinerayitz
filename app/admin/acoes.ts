@@ -62,20 +62,20 @@ const TIPOS: Record<string, { ext: string; confere: (b: Uint8Array) => boolean }
 };
 
 /** Sobe a foto do banner para o Storage. Confere tipo pelo conteúdo do arquivo, não só pelo nome. */
-async function subirFoto(sb: Awaited<ReturnType<typeof exigirAdmin>>["sb"], arquivo: FormDataEntryValue | null): Promise<string | null | "erro"> {
+async function subirFoto(sb: Awaited<ReturnType<typeof exigirAdmin>>["sb"], arquivo: FormDataEntryValue | null, pasta: "banners" | "instagram" = "banners"): Promise<string | null | "erro"> {
   if (!arquivo || typeof arquivo === "string" || arquivo.size === 0) return null;
   const tipo = TIPOS[arquivo.type];
   if (!tipo || arquivo.size > 3 * 1024 * 1024) return "erro";
   const bytes = new Uint8Array(await arquivo.arrayBuffer());
   if (!tipo.confere(bytes)) return "erro";
-  const nome = `banners/${crypto.randomUUID()}.${tipo.ext}`;
+  const nome = `${pasta}/${crypto.randomUUID()}.${tipo.ext}`;
   const { error } = await sb.storage.from("site").upload(nome, bytes, { contentType: arquivo.type, upsert: false, cacheControl: "31536000" });
   if (error) return "erro";
   return sb.storage.from("site").getPublicUrl(nome).data.publicUrl;
 }
 
 async function apagarFotoAntiga(sb: Awaited<ReturnType<typeof exigirAdmin>>["sb"], url: string | null) {
-  const m = url?.match(/\/storage\/v1\/object\/public\/site\/(banners\/[a-z0-9-]+\.(?:webp|jpg|png))$/);
+  const m = url?.match(/\/storage\/v1\/object\/public\/site\/((?:banners|instagram)\/[a-z0-9-]+\.(?:webp|jpg|png))$/);
   if (m) await sb.storage.from("site").remove([m[1]]);
 }
 
@@ -115,6 +115,78 @@ export async function excluirBanner(fd: FormData) {
   const { error } = await sb.from("banners").delete().eq("id", id);
   if (!error) await apagarFotoAntiga(sb, data?.imagem ?? null);
   voltar("banners", error ? "Não foi possível apagar o banner" : undefined);
+}
+
+// ---------- CARROSSEL DO INSTAGRAM (fotos e dados de cada perfil) ----------
+const PERFIS = ["itz", "acailandia", "grajau", "domeliseu"] as const;
+const PostForm = z.object({
+  id: z.coerce.number().int().positive().optional(),
+  perfil: z.enum(PERFIS),
+  ordem: z.coerce.number().int().min(1).max(99),
+  ativo: z.preprocess((v) => v === "on", z.boolean()),
+  link: vazioNulo(z.string().trim().regex(/^https:\/\/(www\.)?instagram\.com\/[A-Za-z0-9_.\/?=&%-]{1,200}$/)),
+  legenda: txt(200),
+  curtidas: vazioNulo(z.coerce.number().int().min(0).max(99999999)),
+});
+const MSG_POST = "Confira os campos. O link precisa ser do Instagram (https://www.instagram.com/...).";
+
+export async function salvarPostIg(fd: FormData) {
+  const { sb } = await exigirAdmin();
+  const r = PostForm.safeParse(Object.fromEntries([...fd.entries()].filter(([k]) => k !== "foto")));
+  if (!r.success || !r.data.id) voltar("instagram", MSG_POST);
+  const foto = await subirFoto(sb, fd.get("foto"), "instagram");
+  if (foto === "erro") voltar("instagram", "Foto inválida. Use JPG, PNG ou WEBP de até 3 MB.");
+  const { id, perfil: _p, ...dados } = r.data;
+  let antiga: string | null = null;
+  if (foto) {
+    const { data } = await sb.from("ig_posts").select("imagem").eq("id", id!).maybeSingle();
+    antiga = data?.imagem ?? null;
+  }
+  const { error } = await sb.from("ig_posts").update({ ...dados, ...(foto ? { imagem: foto } : {}) }).eq("id", id!);
+  if (!error && foto) await apagarFotoAntiga(sb, antiga);
+  voltar("instagram", error ? "Não foi possível salvar a foto" : undefined);
+}
+
+export async function criarPostIg(fd: FormData) {
+  const { sb } = await exigirAdmin();
+  const r = PostForm.safeParse(Object.fromEntries([...fd.entries()].filter(([k]) => k !== "foto" && k !== "id")));
+  if (!r.success) voltar("instagram", MSG_POST);
+  const foto = await subirFoto(sb, fd.get("foto"), "instagram");
+  if (foto === "erro" || !foto) voltar("instagram", "Escolha uma foto JPG, PNG ou WEBP de até 3 MB.");
+  const { id: _i, ...dados } = r.data;
+  const { error } = await sb.from("ig_posts").insert({ ...dados, imagem: foto as string });
+  voltar("instagram", error ? "Não foi possível adicionar a foto" : undefined);
+}
+
+export async function excluirPostIg(fd: FormData) {
+  const { sb } = await exigirAdmin();
+  const id = Number(fd.get("id"));
+  if (!Number.isInteger(id) || id <= 0) voltar("instagram", "Foto inválida");
+  const { data } = await sb.from("ig_posts").select("imagem").eq("id", id).maybeSingle();
+  const { error } = await sb.from("ig_posts").delete().eq("id", id);
+  if (!error) await apagarFotoAntiga(sb, data?.imagem ?? null);
+  voltar("instagram", error ? "Não foi possível apagar a foto" : undefined);
+}
+
+const PerfilForm = z.object({
+  perfil: z.enum(PERFIS),
+  posts: txt(12), seguidores: txt(12), seguindo: txt(12),
+});
+export async function salvarPerfilIg(fd: FormData) {
+  const { sb } = await exigirAdmin();
+  const r = PerfilForm.safeParse(Object.fromEntries([...fd.entries()].filter(([k]) => k !== "foto")));
+  if (!r.success) voltar("instagram", "Confira os números do perfil");
+  const foto = await subirFoto(sb, fd.get("foto"), "instagram");
+  if (foto === "erro") voltar("instagram", "Foto inválida. Use JPG, PNG ou WEBP de até 3 MB.");
+  const { perfil, ...dados } = r.data;
+  let antiga: string | null = null;
+  if (foto) {
+    const { data } = await sb.from("ig_perfis").select("avatar").eq("perfil", perfil).maybeSingle();
+    antiga = data?.avatar ?? null;
+  }
+  const { error } = await sb.from("ig_perfis").update({ ...dados, ...(foto ? { avatar: foto } : {}) }).eq("perfil", perfil);
+  if (!error && foto) await apagarFotoAntiga(sb, antiga);
+  voltar("instagram", error ? "Não foi possível salvar o perfil" : undefined);
 }
 
 // ---------- ESTOQUE (por loja e cor) ----------

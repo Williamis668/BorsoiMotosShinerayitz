@@ -60,3 +60,6 @@ Se você já tinha rodado o `schema.sql` antigo, rode o novo `schema.sql` e o `s
 - Preço, selo, mais vendidas: `/admin` > Motos e preços > Salvar. O site atualiza em até 1 minuto.
 - Leads: `/admin` > Leads. Clique no telefone para abrir o WhatsApp do cliente.
 - Foto nova ou texto longo da ficha: troque em `site-original/` e suba no GitHub; a Vercel publica sozinha.
+
+## Carrossel do Instagram
+As tabelas ig_perfis e ig_posts ficam em supabase/migracao-instagram.sql. Para carregar as fotos que já estavam no site, rode supabase/seed-instagram.sql uma vez no SQL Editor. Depois disso, tudo se edita em /admin, aba "Carrossel Instagram".

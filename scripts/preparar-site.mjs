@@ -158,12 +158,28 @@ function aplicarExtras(d){
     }).filter(h=>byId(h.moto));
     if(novos.length) HERO.splice(0,HERO.length,...novos);
   }
+
+  if(Array.isArray(d.ig_perfis)||Array.isArray(d.ig_posts)){
+    IGX={};
+    (d.ig_perfis||[]).forEach(r=>{ const k=r[0]; IGX[k]=IGX[k]||{}; if(igFotoOk(r[1])) IGX[k].avatar=r[1]; IGX[k].posts=r[2]; IGX[k].seguidores=r[3]; IGX[k].seguindo=r[4]; });
+    const por={}; (d.ig_posts||[]).forEach(r=>{ if(!igFotoOk(r[1])) return; (por[r[0]]=por[r[0]]||[]).push({img:r[1], link:/^https:\\/\\/(www\\.)?instagram\\.com\\//i.test(r[2]||"")?r[2]:"", legenda:escT(r[3]), curtidas:r[4]===""||r[4]==null?null:parseInt(r[4],10)}); });
+    Object.keys(por).forEach(k=>{ IGX[k]=IGX[k]||{}; IGX[k].grade=por[k]; });
+  }
   if(Array.isArray(d.estoque)){
     ESTOQUE={};
     d.estoque.forEach(r=>{ const q=parseInt(r[3],10)||0; (ESTOQUE[r[0]]=ESTOQUE[r[0]]||[]).push({cidade:escT(r[1]),cor:escT(r[2]),q}); });
     MOTOS.forEach(m=>{ const l=ESTOQUE[m.id]; if(!l) return; const tot=l.reduce((a,x)=>a+x.q,0);
       m.disp=tot>0?"Imediata":"Sob encomenda"; if(tot>0&&tot<=2&&!m.tag) m.tag="Últimas unidades"; });
   }
+}
+
+var IGX=null; var IGK={"Imperatriz":"itz","Açailândia":"acailandia","Grajaú":"grajau","Dom Eliseu":"domeliseu"};
+function igFotoOk(u){return /^img\\/[a-z0-9\\/_.-]+\\.(webp|jpg|png)$/i.test(u||"")||/^https:\\/\\/[a-z0-9-]+\\.supabase\\.co\\/storage\\/v1\\/object\\/public\\/site\\/instagram\\/[a-z0-9-]+\\.(webp|jpg|png)$/i.test(u||"")}
+function igPerfis(){
+  const base=igPerfisBase(); if(!IGX) return base;
+  return base.map(p=>{ const x=IGX[IGK[p.cidade]]; if(!x) return p; const o=Object.assign({},p);
+    if(x.avatar) o.avatar=x.avatar; if(x.posts) o.posts=escT(x.posts); if(x.seguidores) o.seguidores=escT(x.seguidores); if(x.seguindo) o.seguindo=escT(x.seguindo);
+    if(x.grade) o.grade=x.grade; return o; });
 }
 function estoqueHTML(m){
   const l=ESTOQUE&&ESTOQUE[m.id]; if(!l) return "";
@@ -174,6 +190,7 @@ function estoqueHTML(m){
 }
 `;
 trocarBloco("async function carregarPainel(){", "async function carregarPainel(){", EXTRAS);
+trocarRegex(/function igPerfis\(\)\{/, "function igPerfisBase(){", true);
 trocarRegex(/function buildChrome\(\)\{/, "function buildChrome(){\n  aplicarTextosFixos();", true);
 trocarRegex(/(<p class="muted" style="font-size:12\.5px;margin:6px 0 0">)/, "${estoqueHTML(m)}\n          $1", true);
 trocarRegex(/<span>Concessionária autorizada Shineray<\/span>/, '<span id="txt-topo">Concessionária autorizada Shineray</span>', true);

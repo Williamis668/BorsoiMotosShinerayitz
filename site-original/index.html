@@ -780,7 +780,7 @@ const SOC = {
 
 /* Foto da moto: usa a foto real quando o modelo tem "fotos", senão o desenho */
 /* versão leve da foto (560px) para miniaturas e cards */
-const sm = f => f ? f.replace(/\.webp$/,"-sm.webp") : f;
+const sm = f => f && f.startsWith("img/") ? f.replace(/\.webp$/,"-sm.webp") : f;
 const motoImg = (m, src, cls="") => m.fotos ? `<img class="ph ${m.fotos.capaCover?'cover':''} ${cls}" src="${sm(src||m.fotos.capa)}" alt="${m.nome}" loading="lazy" decoding="async">` : motoSVG(m.tipo, m.cores[0][1]);
 
 /* ---------- COMPONENTES ---------- */

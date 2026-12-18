@@ -6,15 +6,17 @@ export const dynamic = "force-dynamic";
 // Mesmo formato da planilha antiga (linhas e colunas), para o site não precisar mudar a lógica.
 export async function GET() {
   const sb = supabasePublico();
-  const [motos, banners, unidades, avisos, estoque, textos] = await Promise.all([
+  const [motos, banners, unidades, avisos, estoque, textos, igPosts, igPerfis] = await Promise.all([
     sb.from("motos").select("id, ativo, nome, categoria, preco, selo, disp, ranking, curta, ordem").order("ordem"),
     sb.from("banners").select("ordem, titulo, sub, botao, link, imagem, imagem_pos, moto").eq("ativo", true).order("ordem").order("id"),
     sb.from("unidades").select("cidade, nome, endereco, telefone"),
     sb.from("avisos").select("chave, valor"),
     sb.from("estoque").select("moto, cidade, cor, quantidade"),
     sb.from("textos").select("chave, valor").neq("valor", ""),
+    sb.from("ig_posts").select("perfil, imagem, link, legenda, curtidas").eq("ativo", true).order("perfil").order("ordem").order("id"),
+    sb.from("ig_perfis").select("perfil, avatar, posts, seguidores, seguindo"),
   ]);
-  const erro = motos.error || banners.error || unidades.error || avisos.error || estoque.error || textos.error;
+  const erro = motos.error || banners.error || unidades.error || avisos.error || estoque.error || textos.error || igPosts.error || igPerfis.error;
   if (erro) return NextResponse.json({ erro: "painel indisponível" }, { status: 503 });
 
   const s = (v: unknown) => (v == null ? "" : String(v));
@@ -25,6 +27,8 @@ export async function GET() {
     avisos: avisos.data.map((a) => [a.chave, a.valor]),
     estoque: estoque.data.map((e) => [e.moto, e.cidade, e.cor, e.quantidade]),
     textos: textos.data.map((t) => [t.chave, t.valor]),
+    ig_posts: igPosts.data.map((g) => [g.perfil, g.imagem, s(g.link), g.legenda, s(g.curtidas)]),
+    ig_perfis: igPerfis.data.map((g) => [g.perfil, s(g.avatar), g.posts, g.seguidores, g.seguindo]),
   };
   return NextResponse.json(corpo, {
     headers: { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=600" },

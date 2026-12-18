@@ -1,8 +1,8 @@
 import { redirect } from "next/navigation";
 import { adminAtual } from "@/lib/supabase/sessao";
-import { criarBanner, excluirBanner, mudarStatusLead, salvarAviso, salvarBanner, salvarEstoque, salvarMoto, salvarTextos, salvarUnidade } from "./acoes";
+import { criarBanner, criarPostIg, excluirBanner, excluirPostIg, mudarStatusLead, salvarPerfilIg, salvarPostIg, salvarAviso, salvarBanner, salvarEstoque, salvarMoto, salvarTextos, salvarUnidade } from "./acoes";
 
-const ABAS = [["estoque", "Estoque"], ["motos", "Motos e preços"], ["banners", "Banners"], ["textos", "Textos do site"], ["unidades", "Unidades"], ["avisos", "Avisos"], ["leads", "Leads"], ["historico", "Histórico"]] as const;
+const ABAS = [["estoque", "Estoque"], ["motos", "Motos e preços"], ["banners", "Banners"], ["instagram", "Carrossel Instagram"], ["textos", "Textos do site"], ["unidades", "Unidades"], ["avisos", "Avisos"], ["leads", "Leads"], ["historico", "Histórico"]] as const;
 const CATS = ["Ciclomotor", "Scooter", "Street", "Trail", "Custom"];
 const STATUS: Record<string, string> = { novo: "Novo", em_atendimento: "Em atendimento", vendido: "Vendido", perdido: "Perdido" };
 const AJUDA_AVISO: Record<string, string> = {
@@ -38,6 +38,7 @@ export default async function Painel({ searchParams }: { searchParams: Promise<R
       {aba === "textos" && <Textos sb={sb} />}
       {aba === "motos" && <Motos sb={sb} />}
       {aba === "banners" && <Banners sb={sb} />}
+      {aba === "instagram" && <Instagram sb={sb} />}
       {aba === "unidades" && <Unidades sb={sb} />}
       {aba === "avisos" && <Avisos sb={sb} />}
       {aba === "leads" && <Leads sb={sb} />}
@@ -107,6 +108,62 @@ async function Banners({ sb }: { sb: SB }) {
     ))}
     <h2>Criar banner novo</h2>
     <form action={criarBanner} className="linha g-banner2"><div className="campos"><Campos /><button className="btn btn-red">Criar banner</button></div></form>
+  </>);
+}
+
+const PERFIS_IG = [["itz", "Imperatriz"], ["acailandia", "Açailândia"], ["grajau", "Grajaú"], ["domeliseu", "Dom Eliseu"]] as const;
+
+async function Instagram({ sb }: { sb: SB }) {
+  const [{ data: posts }, { data: perfis }] = await Promise.all([
+    sb.from("ig_posts").select("*").order("perfil").order("ordem").order("id"),
+    sb.from("ig_perfis").select("*"),
+  ]);
+  const foto = (u: string | null) => (u ? (u.startsWith("img/") ? "/" + u : u) : "");
+  const Campos = ({ g, perfil }: { g?: Record<string, any>; perfil: string }) => (<>
+    <input type="hidden" name="perfil" value={perfil} />
+    <label>Ordem<input name="ordem" inputMode="numeric" defaultValue={g?.ordem ?? 1} /></label>
+    <label className="ck"><input type="checkbox" name="ativo" defaultChecked={g ? g.ativo : true} />No ar</label>
+    <label>Link da publicação (opcional)<input name="link" defaultValue={g?.link ?? ""} maxLength={220} placeholder="https://www.instagram.com/reel/..." /></label>
+    <label>Legenda (opcional)<input name="legenda" defaultValue={g?.legenda ?? ""} maxLength={200} /></label>
+    <label>Curtidas (opcional)<input name="curtidas" inputMode="numeric" defaultValue={g?.curtidas ?? ""} /></label>
+    <label>{g ? "Trocar foto" : "Foto"} (JPG, PNG ou WEBP, até 3 MB)<input type="file" name="foto" accept="image/jpeg,image/png,image/webp" required={!g} /></label>
+  </>);
+  return (<>
+    <h2>Carrossel do Instagram</h2>
+    <p className="dica">Fotos da grade de cada cidade, na seção "Siga a Borsoi na sua cidade". Foto ideal: quadrada, 1080 x 1080. A ordem 1 aparece primeiro. Sem link, a foto abre o perfil da cidade. Desmarque "No ar" para esconder sem apagar.</p>
+    {PERFIS_IG.map(([chave, nome]) => {
+      const pf = perfis?.find((x) => x.perfil === chave);
+      const lista = (posts || []).filter((x) => x.perfil === chave);
+      return (
+        <section key={chave} style={{ marginBottom: 28 }}>
+          <h2>{nome}</h2>
+          <form action={salvarPerfilIg} className="linha g-banner2">
+            <div className="prev" style={{ backgroundImage: foto(pf?.avatar) ? `url('${foto(pf?.avatar)}')` : undefined }}>{!pf?.avatar && <span>sem foto</span>}</div>
+            <div className="campos">
+              <input type="hidden" name="perfil" value={chave} />
+              <label>Posts<input name="posts" defaultValue={pf?.posts ?? ""} maxLength={12} /></label>
+              <label>Seguidores<input name="seguidores" defaultValue={pf?.seguidores ?? ""} maxLength={12} /></label>
+              <label>Seguindo<input name="seguindo" defaultValue={pf?.seguindo ?? ""} maxLength={12} /></label>
+              <label>Trocar foto do perfil (JPG, PNG ou WEBP, até 3 MB)<input type="file" name="foto" accept="image/jpeg,image/png,image/webp" /></label>
+              <button className="btn btn-red">Salvar perfil</button>
+            </div>
+          </form>
+          {lista.map((g) => (
+            <div key={g.id} className="linha g-banner2">
+              <div className="prev" style={{ backgroundImage: `url('${foto(g.imagem)}')` }} />
+              <form action={salvarPostIg} className="campos">
+                <input type="hidden" name="id" value={g.id} />
+                <Campos g={g} perfil={chave} />
+                <button className="btn btn-red">Salvar</button>
+              </form>
+              <form action={excluirPostIg}><input type="hidden" name="id" value={g.id} /><button className="btn btn-ghost">Apagar</button></form>
+            </div>
+          ))}
+          <h3 style={{ margin: "14px 0 6px" }}>Adicionar foto em {nome}</h3>
+          <form action={criarPostIg} className="linha g-banner2"><div className="campos"><Campos perfil={chave} /><button className="btn btn-red">Adicionar</button></div></form>
+        </section>
+      );
+    })}
   </>);
 }
 
