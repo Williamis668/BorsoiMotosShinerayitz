@@ -1,8 +1,8 @@
 import { redirect } from "next/navigation";
 import { adminAtual } from "@/lib/supabase/sessao";
-import { criarBanner, criarPostIg, excluirBanner, excluirPostIg, mudarStatusLead, salvarPerfilIg, salvarPostIg, salvarAviso, salvarBanner, salvarEstoque, salvarMoto, salvarTextos, salvarUnidade } from "./acoes";
+import { criarBanner, criarFotosMoto, excluirFotoMoto, salvarFotoMoto, criarPostIg, excluirBanner, excluirPostIg, mudarStatusLead, salvarPerfilIg, salvarPostIg, salvarAviso, salvarBanner, salvarEstoque, salvarMoto, salvarTextos, salvarUnidade } from "./acoes";
 
-const ABAS = [["estoque", "Estoque"], ["motos", "Motos e preços"], ["banners", "Banners"], ["instagram", "Carrossel Instagram"], ["textos", "Textos do site"], ["unidades", "Unidades"], ["avisos", "Avisos"], ["leads", "Leads"], ["historico", "Histórico"]] as const;
+const ABAS = [["estoque", "Estoque"], ["motos", "Motos e preços"], ["fotos", "Fotos das motos"], ["banners", "Banners"], ["instagram", "Carrossel Instagram"], ["textos", "Textos do site"], ["unidades", "Unidades"], ["avisos", "Avisos"], ["leads", "Leads"], ["historico", "Histórico"]] as const;
 const CATS = ["Ciclomotor", "Scooter", "Street", "Trail", "Custom"];
 const STATUS: Record<string, string> = { novo: "Novo", em_atendimento: "Em atendimento", vendido: "Vendido", perdido: "Perdido" };
 const AJUDA_AVISO: Record<string, string> = {
@@ -37,6 +37,7 @@ export default async function Painel({ searchParams }: { searchParams: Promise<R
       {aba === "estoque" && <Estoque sb={sb} />}
       {aba === "textos" && <Textos sb={sb} />}
       {aba === "motos" && <Motos sb={sb} />}
+      {aba === "fotos" && <FotosMotos sb={sb} moto={sp.moto} />}
       {aba === "banners" && <Banners sb={sb} />}
       {aba === "instagram" && <Instagram sb={sb} />}
       {aba === "unidades" && <Unidades sb={sb} />}
@@ -53,7 +54,7 @@ async function Motos({ sb }: { sb: SB }) {
   const { data } = await sb.from("motos").select("*").order("ordem");
   return (<>
     <h2>Motos e preços</h2>
-    <p className="dica">Ranking 1, 2, 3 = mais vendidas. Desmarque "Ativa" para tirar a moto do site sem apagar.</p>
+    <p className="dica">Moto sem estoque? Desmarque "Ativa" e clique em Salvar: ela some do site, mas continua aqui com tudo guardado. Para voltar, marque "Ativa" de novo. Ranking 1, 2, 3 = mais vendidas. As fotos ficam na aba "Fotos das motos".</p>
     {(data || []).map((m) => (
       <form key={m.id} action={salvarMoto} className="linha g-moto">
         <input type="hidden" name="id" value={m.id} />
@@ -164,6 +165,46 @@ async function Instagram({ sb }: { sb: SB }) {
         </section>
       );
     })}
+  </>);
+}
+
+async function FotosMotos({ sb, moto }: { sb: SB; moto?: string }) {
+  const { data: motos } = await sb.from("motos").select("id, nome, ativo").order("ordem");
+  const atual = (motos || []).find((m) => m.id === moto) ?? (motos || [])[0];
+  const { data: fotos } = atual ? await sb.from("moto_fotos").select("*").eq("moto", atual.id).order("ordem").order("id") : { data: [] };
+  const url = (u: string | null) => (u ? (u.startsWith("img/") ? "/" + u : u) : "");
+  return (<>
+    <h2>Fotos das motos</h2>
+    <p className="dica">Escolha a moto. A foto marcada como "Capa" aparece no card da lista. As marcadas em "Galeria" aparecem na página da moto, na ordem do número. Foto ideal: 1600 x 1200, JPG, PNG ou WEBP, até 3 MB. Desmarque "No ar" para esconder uma foto sem apagar.</p>
+    <nav style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 14 }}>
+      {(motos || []).map((m) => <a key={m.id} href={`/admin?aba=fotos&moto=${m.id}`} className={m.id === atual?.id ? "on" : ""} style={{ opacity: m.ativo ? 1 : 0.55 }}>{m.nome}{m.ativo ? "" : " (oculta)"}</a>)}
+    </nav>
+    {atual && (<>
+      <h3 style={{ margin: "0 0 8px" }}>{atual.nome}</h3>
+      {(fotos || []).map((f) => (
+        <div key={f.id} className="linha g-banner2">
+          <div className="prev" style={{ backgroundImage: `url('${url(f.imagem)}')` }} />
+          <form action={salvarFotoMoto} className="campos">
+            <input type="hidden" name="id" value={f.id} />
+            <input type="hidden" name="moto" value={atual.id} />
+            <label>Ordem<input name="ordem" inputMode="numeric" defaultValue={f.ordem} /></label>
+            <label className="ck"><input type="checkbox" name="ativo" defaultChecked={f.ativo} />No ar</label>
+            <label className="ck"><input type="checkbox" name="capa" defaultChecked={f.capa} />Capa do card</label>
+            <label className="ck"><input type="checkbox" name="galeria" defaultChecked={f.galeria} />Na galeria</label>
+            <label>Trocar foto (JPG, PNG ou WEBP, até 3 MB)<input type="file" name="foto" accept="image/jpeg,image/png,image/webp" /></label>
+            <button className="btn btn-red">Salvar</button>
+          </form>
+          <form action={excluirFotoMoto}><input type="hidden" name="id" value={f.id} /><input type="hidden" name="moto" value={atual.id} /><button className="btn btn-ghost">Apagar</button></form>
+        </div>
+      ))}
+      <h3 style={{ margin: "14px 0 6px" }}>Adicionar fotos em {atual.nome}</h3>
+      <form action={criarFotosMoto} className="linha g-banner2"><div className="campos">
+        <input type="hidden" name="moto" value={atual.id} />
+        <label>Ordem da primeira<input name="ordem" inputMode="numeric" defaultValue={(fotos?.length ?? 0) + 1} /></label>
+        <label>Fotos (até 12 de uma vez)<input type="file" name="foto" accept="image/jpeg,image/png,image/webp" multiple required /></label>
+        <button className="btn btn-red">Adicionar</button>
+      </div></form>
+    </>)}
   </>);
 }
 

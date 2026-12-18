@@ -17,9 +17,9 @@ async function exigirAdmin() {
   return adm;
 }
 
-function voltar(aba: string, erro?: string): never {
+function voltar(aba: string, erro?: string, extra = ""): never {
   revalidateTag(TAG_PAINEL);
-  redirect(`/admin?aba=${aba}&${erro ? "erro=" + encodeURIComponent(erro) : "ok=1"}`);
+  redirect(`/admin?aba=${aba}${extra}&${erro ? "erro=" + encodeURIComponent(erro) : "ok=1"}`);
 }
 
 const MotoForm = z.object({
@@ -62,7 +62,7 @@ const TIPOS: Record<string, { ext: string; confere: (b: Uint8Array) => boolean }
 };
 
 /** Sobe a foto do banner para o Storage. Confere tipo pelo conteúdo do arquivo, não só pelo nome. */
-async function subirFoto(sb: Awaited<ReturnType<typeof exigirAdmin>>["sb"], arquivo: FormDataEntryValue | null, pasta: "banners" | "instagram" = "banners"): Promise<string | null | "erro"> {
+async function subirFoto(sb: Awaited<ReturnType<typeof exigirAdmin>>["sb"], arquivo: FormDataEntryValue | null, pasta: "banners" | "instagram" | "motos" = "banners"): Promise<string | null | "erro"> {
   if (!arquivo || typeof arquivo === "string" || arquivo.size === 0) return null;
   const tipo = TIPOS[arquivo.type];
   if (!tipo || arquivo.size > 3 * 1024 * 1024) return "erro";
@@ -75,7 +75,7 @@ async function subirFoto(sb: Awaited<ReturnType<typeof exigirAdmin>>["sb"], arqu
 }
 
 async function apagarFotoAntiga(sb: Awaited<ReturnType<typeof exigirAdmin>>["sb"], url: string | null) {
-  const m = url?.match(/\/storage\/v1\/object\/public\/site\/((?:banners|instagram)\/[a-z0-9-]+\.(?:webp|jpg|png))$/);
+  const m = url?.match(/\/storage\/v1\/object\/public\/site\/((?:banners|instagram|motos)\/[a-z0-9-]+\.(?:webp|jpg|png))$/);
   if (m) await sb.storage.from("site").remove([m[1]]);
 }
 
@@ -115,6 +115,67 @@ export async function excluirBanner(fd: FormData) {
   const { error } = await sb.from("banners").delete().eq("id", id);
   if (!error) await apagarFotoAntiga(sb, data?.imagem ?? null);
   voltar("banners", error ? "Não foi possível apagar o banner" : undefined);
+}
+
+// ---------- FOTOS DAS MOTOS (capa do card + galeria da página da moto) ----------
+const IdMoto = z.string().regex(/^[a-z0-9-]{2,60}$/);
+const FotoMotoForm = z.object({
+  id: z.coerce.number().int().positive().optional(),
+  moto: IdMoto,
+  ordem: z.coerce.number().int().min(1).max(99),
+  ativo: z.preprocess((v) => v === "on", z.boolean()),
+  capa: z.preprocess((v) => v === "on", z.boolean()),
+  galeria: z.preprocess((v) => v === "on", z.boolean()),
+});
+const MSG_FOTO = "Foto inválida. Use JPG, PNG ou WEBP de até 3 MB.";
+
+export async function salvarFotoMoto(fd: FormData) {
+  const { sb } = await exigirAdmin();
+  const r = FotoMotoForm.safeParse(Object.fromEntries([...fd.entries()].filter(([k]) => k !== "foto")));
+  if (!r.success || !r.data.id) voltar("fotos", "Confira os campos da foto");
+  const { id, moto, ...dados } = r.data;
+  const extra = `&moto=${moto}`;
+  const foto = await subirFoto(sb, fd.get("foto"), "motos");
+  if (foto === "erro") voltar("fotos", MSG_FOTO, extra);
+  let antiga: string | null = null;
+  if (foto) {
+    const { data } = await sb.from("moto_fotos").select("imagem").eq("id", id!).maybeSingle();
+    antiga = data?.imagem ?? null;
+  }
+  if (dados.capa) await sb.from("moto_fotos").update({ capa: false }).eq("moto", moto).neq("id", id!);
+  const { error } = await sb.from("moto_fotos").update({ ...dados, ...(foto ? { imagem: foto } : {}) }).eq("id", id!).eq("moto", moto);
+  if (!error && foto) await apagarFotoAntiga(sb, antiga);
+  voltar("fotos", error ? "Não foi possível salvar a foto" : undefined, extra);
+}
+
+export async function criarFotosMoto(fd: FormData) {
+  const { sb } = await exigirAdmin();
+  const moto = IdMoto.safeParse(fd.get("moto"));
+  const ordem = z.coerce.number().int().min(1).max(99).safeParse(fd.get("ordem"));
+  if (!moto.success || !ordem.success) voltar("fotos", "Confira os campos");
+  const extra = `&moto=${moto.data}`;
+  const arquivos = fd.getAll("foto").filter((f) => f instanceof File && f.size > 0).slice(0, 12);
+  if (!arquivos.length) voltar("fotos", "Escolha pelo menos uma foto.", extra);
+  let n = ordem.data;
+  for (const arq of arquivos) {
+    const foto = await subirFoto(sb, arq, "motos");
+    if (foto === "erro" || !foto) voltar("fotos", MSG_FOTO, extra);
+    const { error } = await sb.from("moto_fotos").insert({ moto: moto.data, ordem: Math.min(n++, 99), imagem: foto as string, ativo: true, capa: false, galeria: true });
+    if (error) voltar("fotos", "Não foi possível adicionar a foto", extra);
+  }
+  voltar("fotos", undefined, extra);
+}
+
+export async function excluirFotoMoto(fd: FormData) {
+  const { sb } = await exigirAdmin();
+  const id = Number(fd.get("id"));
+  const moto = IdMoto.safeParse(fd.get("moto"));
+  if (!Number.isInteger(id) || id <= 0 || !moto.success) voltar("fotos", "Foto inválida");
+  const extra = `&moto=${moto.data}`;
+  const { data } = await sb.from("moto_fotos").select("imagem").eq("id", id).maybeSingle();
+  const { error } = await sb.from("moto_fotos").delete().eq("id", id).eq("moto", moto.data);
+  if (!error) await apagarFotoAntiga(sb, data?.imagem ?? null);
+  voltar("fotos", error ? "Não foi possível apagar a foto" : undefined, extra);
 }
 
 // ---------- CARROSSEL DO INSTAGRAM (fotos e dados de cada perfil) ----------

@@ -165,6 +165,13 @@ function aplicarExtras(d){
     const por={}; (d.ig_posts||[]).forEach(r=>{ if(!igFotoOk(r[1])) return; (por[r[0]]=por[r[0]]||[]).push({img:r[1], link:/^https:\\/\\/(www\\.)?instagram\\.com\\//i.test(r[2]||"")?r[2]:"", legenda:escT(r[3]), curtidas:r[4]===""||r[4]==null?null:parseInt(r[4],10)}); });
     Object.keys(por).forEach(k=>{ IGX[k]=IGX[k]||{}; IGX[k].grade=por[k]; });
   }
+
+  if(Array.isArray(d.moto_fotos)){
+    const por={}; d.moto_fotos.forEach(r=>{ if(igFotoOk(r[1])||/^https:\\/\\/[a-z0-9-]+\\.supabase\\.co\\/storage\\/v1\\/object\\/public\\/site\\/motos\\/[a-z0-9-]+\\.(webp|jpg|png)$/i.test(r[1]||"")) (por[r[0]]=por[r[0]]||[]).push({img:r[1],capa:!!r[2],gal:!!r[3]}); });
+    TODAS_MOTOS.forEach(m=>{ const l=por[m.id]; if(!l||!l.length||!m.fotos) return;
+      const cp=l.find(x=>x.capa)||l[0]; const g=l.filter(x=>x.gal).map(x=>x.img);
+      m.fotos.capa=cp.img; m.fotos.galeria=g.length?g:[cp.img]; });
+  }
   if(Array.isArray(d.estoque)){
     ESTOQUE={};
     d.estoque.forEach(r=>{ const q=parseInt(r[3],10)||0; (ESTOQUE[r[0]]=ESTOQUE[r[0]]||[]).push({cidade:escT(r[1]),cor:escT(r[2]),q}); });

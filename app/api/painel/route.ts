@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 // Mesmo formato da planilha antiga (linhas e colunas), para o site não precisar mudar a lógica.
 export async function GET() {
   const sb = supabasePublico();
-  const [motos, banners, unidades, avisos, estoque, textos, igPosts, igPerfis] = await Promise.all([
+  const [motos, banners, unidades, avisos, estoque, textos, igPosts, igPerfis, motoFotos] = await Promise.all([
     sb.from("motos").select("id, ativo, nome, categoria, preco, selo, disp, ranking, curta, ordem").order("ordem"),
     sb.from("banners").select("ordem, titulo, sub, botao, link, imagem, imagem_pos, moto").eq("ativo", true).order("ordem").order("id"),
     sb.from("unidades").select("cidade, nome, endereco, telefone"),
@@ -15,8 +15,9 @@ export async function GET() {
     sb.from("textos").select("chave, valor").neq("valor", ""),
     sb.from("ig_posts").select("perfil, imagem, link, legenda, curtidas").eq("ativo", true).order("perfil").order("ordem").order("id"),
     sb.from("ig_perfis").select("perfil, avatar, posts, seguidores, seguindo"),
+    sb.from("moto_fotos").select("moto, imagem, capa, galeria").eq("ativo", true).order("moto").order("ordem").order("id"),
   ]);
-  const erro = motos.error || banners.error || unidades.error || avisos.error || estoque.error || textos.error || igPosts.error || igPerfis.error;
+  const erro = motos.error || banners.error || unidades.error || avisos.error || estoque.error || textos.error || igPosts.error || igPerfis.error || motoFotos.error;
   if (erro) return NextResponse.json({ erro: "painel indisponível" }, { status: 503 });
 
   const s = (v: unknown) => (v == null ? "" : String(v));
@@ -28,6 +29,7 @@ export async function GET() {
     estoque: estoque.data.map((e) => [e.moto, e.cidade, e.cor, e.quantidade]),
     textos: textos.data.map((t) => [t.chave, t.valor]),
     ig_posts: igPosts.data.map((g) => [g.perfil, g.imagem, s(g.link), g.legenda, s(g.curtidas)]),
+    moto_fotos: motoFotos.data.map((f) => [f.moto, f.imagem, f.capa ? "1" : "", f.galeria ? "1" : ""]),
     ig_perfis: igPerfis.data.map((g) => [g.perfil, s(g.avatar), g.posts, g.seguidores, g.seguindo]),
   };
   return NextResponse.json(corpo, {

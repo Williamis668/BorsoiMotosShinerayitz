@@ -63,3 +63,6 @@ Se você já tinha rodado o `schema.sql` antigo, rode o novo `schema.sql` e o `s
 
 ## Carrossel do Instagram
 As tabelas ig_perfis e ig_posts ficam em supabase/migracao-instagram.sql. Para carregar as fotos que já estavam no site, rode supabase/seed-instagram.sql uma vez no SQL Editor. Depois disso, tudo se edita em /admin, aba "Carrossel Instagram".
+
+## Fotos das motos
+Tabela moto_fotos em supabase/migracao-moto-fotos.sql; fotos atuais carregadas por supabase/seed-moto-fotos.sql (rodar uma vez). Editar em /admin, aba "Fotos das motos". Para esconder uma moto sem estoque: aba "Motos e preços", desmarcar "Ativa".
