@@ -1110,7 +1110,7 @@ function bindCatalog(){
 }
 function bindIg(){
   const car=$('#igCar'); if(!car) return;
-  const tr=car.querySelector('.ig-track'), n=tr.children.length, dots=[...document.querySelectorAll('.ig-dots button')];
+  const tr=car.querySelector('.ig-track'), n=tr.children.length, dots=[...document.querySelectorAll('.ig-dots button[data-ig]')];
   const idx=()=>Math.round(tr.scrollLeft/tr.clientWidth);
   const go=i=>tr.scrollTo({left:((i+n)%n)*tr.clientWidth});
   const mark=()=>{const k=idx(); dots.forEach((d,j)=>d.classList.toggle('on',j===k));};
