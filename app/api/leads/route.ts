@@ -23,7 +23,7 @@ const Lead = z.object({
 });
 
 const origensOk = () => {
-  const lista = [SITE_URL, process.env.VERCEL_URL && `https://${process.env.VERCEL_URL}`];
+  const lista = [SITE_URL, process.env.VERCEL_URL && `https://${process.env.VERCEL_URL}`, process.env.VERCEL_PROJECT_PRODUCTION_URL && `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`];
   if (process.env.NODE_ENV !== "production") lista.push("http://localhost:3000");
   return lista.filter(Boolean) as string[];
 };
