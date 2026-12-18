@@ -18,7 +18,7 @@ insert into public.unidades (cidade, nome, endereco, telefone) values ('Imperatr
 insert into public.unidades (cidade, nome, endereco, telefone) values ('Açailândia', 'Borsoi Shineray Açailândia', 'R. Dorgival Pinheiro de Souza, Açailândia – MA, 65930-000', '(99) 98167-6629') on conflict (cidade) do nothing;
 insert into public.unidades (cidade, nome, endereco, telefone) values ('Grajaú', 'Borsoi Shineray Grajaú', 'BR-226, 231, Vila Viana, Grajaú – MA, 65940-000', '(99) 99166-5417') on conflict (cidade) do nothing;
 insert into public.unidades (cidade, nome, endereco, telefone) values ('Dom Eliseu', 'Borsoi Shineray Dom Eliseu', 'R. Havaí, Centro, Dom Eliseu – PA, 68633-000', '(94) 99127-4238') on conflict (cidade) do nothing;
-insert into public.avisos (chave, valor) values ('link_whatsapp', 'https://golden-pony-63d77f.netlify.app/') on conflict (chave) do nothing;
+insert into public.avisos (chave, valor) values ('link_whatsapp', 'https://claude.ai/artifact/WPtBbRzEGPTTy4E6bGo7At') on conflict (chave) do nothing;
 insert into public.avisos (chave, valor) values ('balao_whatsapp', 'Ofertas exclusivas!') on conflict (chave) do nothing;
 insert into public.avisos (chave, valor) values ('instagram_seguidores', '14,2 mil') on conflict (chave) do nothing;
 insert into public.avisos (chave, valor) values ('instagram_posts', '521') on conflict (chave) do nothing;
