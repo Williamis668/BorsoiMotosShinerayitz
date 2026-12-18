@@ -54,7 +54,7 @@ async function Motos({ sb }: { sb: SB }) {
   const { data } = await sb.from("motos").select("*").order("ordem");
   return (<>
     <h2>Motos e preços</h2>
-    <p className="dica">Moto sem estoque? Desmarque "Ativa" e clique em Salvar: ela some do site, mas continua aqui com tudo guardado. Para voltar, marque "Ativa" de novo. Ranking 1, 2, 3 = mais vendidas. As fotos ficam na aba "Fotos das motos".</p>
+    <p className="dica">Moto sem estoque? Desmarque "Ativa" e clique em Salvar: ela some do site, mas continua aqui com tudo guardado. Para voltar, marque "Ativa" de novo. Ranking 1, 2, 3 = mais vendidas. Para trocar ou adicionar fotos, clique em "Fotos" ao lado da moto, ou na aba "Fotos das motos" no topo.</p>
     {(data || []).map((m) => (
       <form key={m.id} action={salvarMoto} className="linha g-moto">
         <input type="hidden" name="id" value={m.id} />
@@ -67,7 +67,10 @@ async function Motos({ sb }: { sb: SB }) {
         <label>Ranking<input name="ranking" inputMode="numeric" defaultValue={m.ranking ?? ""} /></label>
         <label>Ordem<input name="ordem" inputMode="numeric" defaultValue={m.ordem} /></label>
         <label>Frase curta<input name="curta" defaultValue={m.curta} maxLength={200} /></label>
-        <button className="btn btn-red">Salvar</button>
+        <div style={{ display: "grid", gap: 6 }}>
+          <button className="btn btn-red">Salvar</button>
+          <a className="btn btn-ghost" href={`/admin?aba=fotos&moto=${m.id}`} style={{ textAlign: "center" }}>Fotos</a>
+        </div>
       </form>
     ))}
   </>);
